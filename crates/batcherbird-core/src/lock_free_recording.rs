@@ -259,7 +259,7 @@ impl LockFreeRecorder {
         // Create audio configuration with hardware channel count
         let stream_config = cpal::StreamConfig {
             channels: self.hw_channels,
-            sample_rate: cpal::SampleRate(sample_rate),
+            sample_rate,
             buffer_size: cpal::BufferSize::Default,
         };
 
