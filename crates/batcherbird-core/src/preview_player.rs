@@ -115,10 +115,10 @@ impl PreviewPlayer {
                     .find(|c| {
                         c.channels() == default.channels()
                             && c.sample_format() == default.sample_format()
-                            && c.min_sample_rate().0 <= sample_rate
-                            && c.max_sample_rate().0 >= sample_rate
+                            && c.min_sample_rate() <= sample_rate
+                            && c.max_sample_rate() >= sample_rate
                     })
-                    .map(|c| c.with_sample_rate(cpal::SampleRate(sample_rate)))
+                    .map(|c| c.with_sample_rate(sample_rate))
             })
             .unwrap_or(default);
         Self::play_configured(audio, sample_rate, channels, &device, supported)
@@ -141,7 +141,7 @@ impl PreviewPlayer {
             channels as usize,
             sample_rate,
             dst_channels,
-            config.sample_rate.0,
+            config.sample_rate,
         )?;
         let src_frames = prepared.len() / dst_channels;
         let shared = Arc::new(Shared {
@@ -347,7 +347,7 @@ where
     T: cpal::SizedSample + cpal::FromSample<f32>,
 {
     let error_state = Arc::clone(&shared);
-    let sample_rate = config.sample_rate.0;
+    let sample_rate = config.sample_rate;
     device
         .build_output_stream(
             config,
@@ -622,13 +622,13 @@ mod driver_acceptance {
                 .find(|c| {
                     c.channels() == 16
                         && c.sample_format() == SampleFormat::F32
-                        && c.min_sample_rate().0 <= RATE
-                        && c.max_sample_rate().0 >= RATE
+                        && c.min_sample_rate() <= RATE
+                        && c.max_sample_rate() >= RATE
                 })
                 .ok_or_else(|| {
                     BatcherbirdError::Audio("BlackHole needs 16-channel F32 input at 48kHz".into())
                 })?
-                .with_sample_rate(cpal::SampleRate(RATE));
+                .with_sample_rate(RATE);
             let (mut producer, consumer) = RingBuffer::new(RATE as usize * 8);
             let failed = Arc::new(AtomicBool::new(false));
             let overflow = Arc::clone(&failed);
@@ -742,11 +742,11 @@ mod driver_acceptance {
             .find(|c| {
                 c.channels() == 16
                     && c.sample_format() == SampleFormat::F32
-                    && c.min_sample_rate().0 <= RATE
-                    && c.max_sample_rate().0 >= RATE
+                    && c.min_sample_rate() <= RATE
+                    && c.max_sample_rate() >= RATE
             })
             .expect("BlackHole needs 16-channel F32 output at 48kHz")
-            .with_sample_rate(cpal::SampleRate(RATE))
+            .with_sample_rate(RATE)
     }
     fn player(device: &cpal::Device, audio: &[f32], rate: u32, channels: u16) -> PreviewPlayer {
         // Test-only fixture routing. Production playback has no acceptance-only
@@ -917,8 +917,8 @@ mod driver_acceptance {
         let manager = AudioManager::new().unwrap();
         let input = manager.find_input_device(Some(DEVICE)).unwrap();
         let output = manager.find_output_device(Some(DEVICE)).unwrap();
-        assert_eq!(input.name().unwrap(), DEVICE);
-        assert_eq!(output.name().unwrap(), DEVICE);
+        assert_eq!(crate::audio::device_name(&input).unwrap(), DEVICE);
+        assert_eq!(crate::audio::device_name(&output).unwrap(), DEVICE);
         // This is not a listener test. No default-device, microphone or speaker stream is opened.
         let mut measurements = Vec::new();
         for name in ["stereo48_first", "stereo48_repeat", "stereo48_third"] {

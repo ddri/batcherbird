@@ -640,7 +640,7 @@ impl SamplingEngine {
             .default_input_config()
             .map_err(|e| BatcherbirdError::Audio(format!("Failed to get input config: {}", e)))?;
 
-        let sample_rate = input_config.sample_rate().0;
+        let sample_rate = input_config.sample_rate();
         let input_channels = input_config.channels() as usize;
         let level_state = Arc::clone(&self.level_meter_state);
         let playthrough_active = Arc::clone(&self.playthrough_active);
@@ -734,7 +734,7 @@ impl SamplingEngine {
                 Ok(output_config) => {
                     let output_stream_config = cpal::StreamConfig {
                         channels: 2,
-                        sample_rate: cpal::SampleRate(sample_rate),
+                        sample_rate,
                         buffer_size: cpal::BufferSize::Default,
                     };
                     let playthrough_active_out = Arc::clone(&playthrough_active);
@@ -862,7 +862,7 @@ impl SamplingEngine {
             let config = device
                 .default_input_config()
                 .map_err(|e| BatcherbirdError::Audio(format!("Failed to get input config: {e}")))?;
-            let sample_rate = config.sample_rate().0;
+            let sample_rate = config.sample_rate();
             let channels = self
                 .get_channel_routing()
                 .output_channels(config.channels());
@@ -1020,7 +1020,7 @@ impl SamplingEngine {
         f32: cpal::FromSample<T>,
     {
         let level_state = Arc::clone(&self.level_meter_state);
-        let mut detector = AudioLevelDetector::new(config.sample_rate().0);
+        let mut detector = AudioLevelDetector::new(config.sample_rate());
         let channels = config.channels() as usize;
         // Freeze routing for this stream so a UI change cannot invalidate sample metadata.
         let routing = self.get_channel_routing();
@@ -1343,7 +1343,7 @@ impl SamplingEngine {
             .default_input_config()
             .map_err(|e| BatcherbirdError::Audio(format!("Failed to get input config: {}", e)))?;
 
-        let sample_rate = config.sample_rate().0;
+        let sample_rate = config.sample_rate();
         let channels = config.channels();
         let recorded_channels = self.get_channel_routing().output_channels(channels);
 
@@ -1476,7 +1476,7 @@ impl SamplingEngine {
             .default_input_config()
             .map_err(|e| BatcherbirdError::Audio(format!("Failed to get input config: {}", e)))?;
 
-        let sample_rate = config.sample_rate().0;
+        let sample_rate = config.sample_rate();
         let channels = config.channels();
         let samples_per_second = sample_rate as usize * channels as usize;
 

@@ -1,9 +1,20 @@
 use crate::{BatcherbirdError, Result};
 use cpal::{
     traits::{DeviceTrait, HostTrait, StreamTrait},
-    Host, SampleFormat, SampleRate, StreamConfig,
+    Host, SampleFormat, StreamConfig,
 };
 use std::time::Duration;
+
+/// The human-readable name of an audio device.
+///
+/// cpal 0.17 deprecated `DeviceTrait::name()` in favour of `description()`;
+/// the old method returned exactly `description().name()`, so names saved in
+/// preferences and sessions still match.
+pub fn device_name(device: &cpal::Device) -> std::result::Result<String, cpal::DeviceNameError> {
+    device
+        .description()
+        .map(|description| description.name().to_string())
+}
 
 pub struct AudioManager {
     host: Host,
@@ -18,8 +29,8 @@ impl AudioManager {
     /// Get our standard audio configuration (44.1kHz, stereo, 16-bit equivalent)
     pub fn get_standard_stream_config() -> StreamConfig {
         StreamConfig {
-            channels: 2,                    // Stereo
-            sample_rate: SampleRate(44100), // Music industry standard
+            channels: 2,        // Stereo
+            sample_rate: 44100, // Music industry standard
             buffer_size: cpal::BufferSize::Default,
         }
     }
@@ -32,7 +43,7 @@ impl AudioManager {
         })?;
 
         for device in input_devices {
-            if let Ok(name) = device.name() {
+            if let Ok(name) = device_name(&device) {
                 devices.push(name);
             }
         }
@@ -48,7 +59,7 @@ impl AudioManager {
         })?;
 
         for device in output_devices {
-            if let Ok(name) = device.name() {
+            if let Ok(name) = device_name(&device) {
                 devices.push(name);
             }
         }
@@ -88,7 +99,7 @@ impl AudioManager {
                 BatcherbirdError::Audio(format!("Failed to enumerate input devices: {}", e))
             })?
             .collect();
-        let available: Vec<String> = devices.iter().filter_map(|d| d.name().ok()).collect();
+        let available: Vec<String> = devices.iter().filter_map(|d| device_name(d).ok()).collect();
 
         match match_device_name(&available, Some(name)) {
             DeviceMatch::Default => self.get_default_input_device(),
@@ -99,7 +110,7 @@ impl AudioManager {
                 let target = &available[idx];
                 devices
                     .into_iter()
-                    .find(|d| d.name().ok().as_deref() == Some(target.as_str()))
+                    .find(|d| device_name(d).ok().as_deref() == Some(target.as_str()))
                     .ok_or_else(|| {
                         BatcherbirdError::Audio(format!(
                             "Input device '{}' disappeared during lookup",
@@ -127,7 +138,7 @@ impl AudioManager {
                 BatcherbirdError::Audio(format!("Failed to enumerate output devices: {}", e))
             })?
             .collect();
-        let available: Vec<String> = devices.iter().filter_map(|d| d.name().ok()).collect();
+        let available: Vec<String> = devices.iter().filter_map(|d| device_name(d).ok()).collect();
 
         match match_device_name(&available, Some(name)) {
             DeviceMatch::Default => self.get_default_output_device(),
@@ -135,7 +146,7 @@ impl AudioManager {
                 let target = &available[idx];
                 devices
                     .into_iter()
-                    .find(|d| d.name().ok().as_deref() == Some(target.as_str()))
+                    .find(|d| device_name(d).ok().as_deref() == Some(target.as_str()))
                     .ok_or_else(|| {
                         BatcherbirdError::Audio(format!(
                             "Output device '{}' disappeared during lookup",
@@ -158,7 +169,7 @@ impl AudioManager {
         // Preallocate the whole recording so the audio callback never locks or
         // allocates; it only pushes into this lock-free ring buffer.
         let capacity = duration_secs
-            .checked_mul(config.sample_rate().0 as u64)
+            .checked_mul(config.sample_rate() as u64)
             .and_then(|frames| frames.checked_mul(config.channels() as u64))
             .and_then(|values| usize::try_from(values).ok())
             .filter(|&values| values > 0)
