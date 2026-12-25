@@ -538,16 +538,10 @@ impl AppData {
             input_gain_db: self.input_gain_db,
             export_format: self.selected_format_index,
             output_directory: self.output_directory.clone(),
-            midi_device: self
-                .midi_devices
-                .as_slice()
-                .get(self.selected_midi_device)
+            midi_device: <[String]>::get(&self.midi_devices, self.selected_midi_device)
                 .cloned()
                 .or_else(|| self.preferred_midi_device.clone()),
-            audio_device: self
-                .audio_input_devices
-                .as_slice()
-                .get(self.selected_audio_input)
+            audio_device: <[String]>::get(&self.audio_input_devices, self.selected_audio_input)
                 .cloned()
                 .or_else(|| self.preferred_audio_device.clone()),
             auto_loop: self.auto_loop,
@@ -640,10 +634,7 @@ impl AppData {
     pub fn select_sample(&mut self, index: usize) {
         self.stop_preview();
         self.selected_sample = index.min(self.recorded_samples.len().saturating_sub(1));
-        self.selected_sample_label = self
-            .sample_labels
-            .as_slice()
-            .get(self.selected_sample)
+        self.selected_sample_label = <[String]>::get(&self.sample_labels, self.selected_sample)
             .cloned()
             .unwrap_or_else(|| "No sample selected".into());
         self.loop_start = None;
@@ -1138,11 +1129,8 @@ impl AppData {
     pub fn build_sampling_config(&self) -> SamplingConfig {
         // Resolve the user's selected audio input device (if any) to a name so
         // recording uses the chosen device rather than the system default.
-        let input_device_name = self
-            .audio_input_devices
-            .as_slice()
-            .get(self.selected_audio_input)
-            .cloned();
+        let input_device_name =
+            <[String]>::get(&self.audio_input_devices, self.selected_audio_input).cloned();
 
         SamplingConfig {
             note_duration_ms: self.note_duration_ms as u64,
@@ -1496,8 +1484,8 @@ impl Model for AppData {
             AppEvent::RefreshDevices => {
                 if self.is_busy() || self.demo_mode { return; }
                 if self.app_state == AppState::Armed { self.disarm_monitoring(); }
-                self.preferred_midi_device = self.midi_devices.as_slice().get(self.selected_midi_device).cloned().or(self.preferred_midi_device.take());
-                self.preferred_audio_device = self.audio_input_devices.as_slice().get(self.selected_audio_input).cloned().or(self.preferred_audio_device.take());
+                self.preferred_midi_device = <[String]>::get(&self.midi_devices, self.selected_midi_device).cloned().or(self.preferred_midi_device.take());
+                self.preferred_audio_device = <[String]>::get(&self.audio_input_devices, self.selected_audio_input).cloned().or(self.preferred_audio_device.take());
                 if let Ok(mut manager) = batcherbird_core::midi::MidiManager::new() {
                     if let Ok(devices) = manager.list_output_devices() {
                         self.midi_devices = devices;
